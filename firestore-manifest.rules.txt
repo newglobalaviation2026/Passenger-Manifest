@@ -11,7 +11,9 @@ function pmRole(role) {
   return pmAuth() && exists(/databases/$(database)/documents/pm_access/$(request.auth.uid))
     && get(/databases/$(database)/documents/pm_access/$(request.auth.uid)).data.role == role;
 }
-function pmMember() { return pmRole('admin') || pmRole('crew'); }
+function pmAdmin() { return pmRole('admin') || pmRole('superadmin'); }
+function pmPortal() { return pmAuth() && request.auth.token.firebase.sign_in_provider != 'anonymous' && exists(/databases/$(database)/documents/skyopsCrewProfiles/$(request.auth.uid)) && get(/databases/$(database)/documents/skyopsCrewProfiles/$(request.auth.uid)).data.active == true; }
+function pmMember() { return pmAdmin() || pmRole('crew') || pmPortal(); }
 function pmStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
 function pmSig(v) { return pmStr(v, 0, 240000) && (v == '' || v.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$')); }
 function pmPilot(d, id) {
@@ -91,18 +93,33 @@ match /pm_access/{uid} {
 }
 match /pm_pilots/{id} {
   allow read: if pmMember();
-  allow create, update: if pmRole('admin') && pmPilot(request.resource.data,id);
-  allow delete: if pmRole('admin');
+  allow create, update: if pmAdmin() && pmPilot(request.resource.data,id);
+  allow delete: if pmAdmin();
 }
 match /pm_aircraft/{id} {
   allow read: if pmMember();
-  allow create, update: if pmRole('admin') && pmAircraft(request.resource.data,id);
-  allow delete: if pmRole('admin');
+  allow create, update: if pmAdmin() && pmAircraft(request.resource.data,id);
+  allow delete: if pmAdmin();
 }
 match /pm_manifests/{id} {
-  allow read: if pmRole('admin') || (pmRole('crew') && pmOwner(resource.data.ownerUid));
-  allow create: if pmMember() && pmOwner(request.resource.data.ownerUid) && pmManifest(request.resource.data,id);
-  allow update: if (pmRole('admin') || (pmRole('crew') && pmOwner(resource.data.ownerUid))) &&
+  allow read: if pmAdmin() || pmPortal() || (pmRole('crew') && pmOwner(resource.data.ownerUid));
+  allow create: if (pmMember()) && pmOwner(request.resource.data.ownerUid) && pmManifest(request.resource.data,id);
+  allow update: if (pmAdmin() || ((pmRole('crew') || pmPortal()) && pmOwner(resource.data.ownerUid))) &&
     request.resource.data.ownerUid == resource.data.ownerUid && pmManifest(request.resource.data,id);
-  allow delete: if pmRole('admin') || (pmRole('crew') && pmOwner(resource.data.ownerUid));
+  allow delete: if pmAdmin() || ((pmRole('crew') || pmPortal()) && pmOwner(resource.data.ownerUid));
+}
+
+// Branding contains public company assets only, never signatures or passenger data.
+function pmBrand(d) {
+  return d.keys().hasOnly(['company','title','subtitle','header','accent','background','logo','icon'])
+  && pmStr(d.company,1,150) && pmStr(d.title,1,150) && pmStr(d.subtitle,0,200)
+  && d.header is string && d.header.matches('^#[0-9a-fA-F]{6}$')
+  && d.accent is string && d.accent.matches('^#[0-9a-fA-F]{6}$')
+  && d.background is string && d.background.matches('^#[0-9a-fA-F]{6}$')
+  && pmSig(d.logo) && pmSig(d.icon);
+}
+match /pm_settings/branding {
+  allow get: if pmMember();
+  allow create, update: if pmRole('superadmin') && pmBrand(request.resource.data);
+  allow delete, list: if false;
 }
