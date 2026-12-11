@@ -29,7 +29,8 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-
 import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,updatePassword,setPersistence,inMemoryPersistence} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import {getFirestore,doc,collection,getDocFromServer,onSnapshot,query,where,writeBatch,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 const firebaseConfig={apiKey:"AIzaSyDiSjYP1qJ3V4hzdgi6j569N2qJJCIMGlc",authDomain:"e-project-aviation.firebaseapp.com",projectId:"e-project-aviation",storageBucket:"e-project-aviation.firebasestorage.app",messagingSenderId:"1088018913837",appId:"1:1088018913837:web:7b7b3479f7eed6acde76a4",measurementId:"G-ZLM83T1E7D"};
-const app=initializeApp(firebaseConfig), privilegedApp=initializeApp(firebaseConfig,"pm-privileged");
+// Match Crew Room SSO without touching the legacy default auth session.
+const app=initializeApp(firebaseConfig,"skyops-crew-sso"), privilegedApp=initializeApp(firebaseConfig,"pm-privileged");
 const portalAuth=getAuth(app), privilegedAuth=getAuth(privilegedApp);let auth=portalAuth,db=getFirestore(app);const portalDb=db, privilegedDb=getFirestore(privilegedApp);
 let cloudRole='',cloudReady=false,stops=[],cloudGeneration=0;
 const paths={pilots:'pm_pilots',aircraft:'pm_aircraft',records:'pm_manifests',roles:'pm_access'};
