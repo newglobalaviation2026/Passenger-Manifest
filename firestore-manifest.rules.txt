@@ -66,8 +66,9 @@ function pmPassengers(p) {
       (p.size() <= 29 || pmPassenger(p[29]));
 }
 function pmManifest(d,id) {
-  return d.keys().hasOnly(['id', 'remarks', 'passengers', 'date', 'number', 'aircraft', 'registration', 'from', 'to', 'etd', 'pic', 'sic', 'picLicense', 'sicLicense', 'prepared', 'checked', 'picSignature', 'sicSignature', 'ownerUid']) && d.id == id &&
+  return d.keys().hasOnly(['id', 'remarks', 'passengers', 'date', 'number', 'aircraft', 'registration', 'from', 'to', 'etd', 'pic', 'sic', 'picLicense', 'sicLicense', 'prepared', 'checked', 'picSignature', 'sicSignature', 'ownerUid', 'customer']) && d.id == id &&
       pmStr(d.id, 1, 200) &&
+      (!('customer' in d) || pmStr(d.customer,0,200)) &&
       pmStr(d.remarks, 0, 8000) &&
       pmStr(d.date, 1, 200) &&
       pmStr(d.number, 1, 200) &&
@@ -122,4 +123,36 @@ match /pm_settings/branding {
   allow get: if pmMember();
   allow create, update: if pmRole('superadmin') && pmBrand(request.resource.data);
   allow delete, list: if false;
+}
+
+// Passenger register: shared operational profiles, no baggage. Only active portal members and administrators.
+// id, ownerUid, name, category, nationality, identity, weight are strings.
+function pmRegisterValid(d, id) {
+  return d.keys().hasAll(['id','ownerUid','name','category','nationality','identity','weight']) &&
+    d.keys().hasOnly(['id','ownerUid','name','category','nationality','identity','weight']) &&
+    d.id == id && pmStr(d.id,1,200) && pmStr(d.ownerUid,1,200) &&
+    pmStr(d.name,1,200) && d.category in ['Adult','Child','Infant'] &&
+    pmStr(d.nationality,0,100) && pmStr(d.identity,0,100) &&
+    pmWeight(d.weight) && d.weight != '';
+}
+match /pm_passenger_register/{id} {
+  allow read: if pmAdmin() || pmPortal();
+  allow create: if (pmAdmin() || pmPortal()) && pmOwner(request.resource.data.ownerUid) &&
+    pmRegisterValid(request.resource.data,id);
+  allow update: if pmAdmin() && request.resource.data.ownerUid == resource.data.ownerUid &&
+    pmRegisterValid(request.resource.data,id);
+  allow delete: if false;
+}
+
+
+// Customer register: names and creator UID, shared with active Crew Room members and PM administrators.
+function pmCustomerValid(d,id) {
+  return d.keys().hasAll(['id','name','ownerUid']) && d.keys().hasOnly(['id','name','ownerUid']) &&
+    d.id == id && pmStr(d.id,1,200) && pmStr(d.name,1,200) && pmStr(d.ownerUid,1,200);
+}
+match /pm_customer_register/{id} {
+  allow read: if pmAdmin() || pmPortal();
+  allow create: if (pmAdmin() || pmPortal()) && pmOwner(request.resource.data.ownerUid) && pmCustomerValid(request.resource.data,id);
+  allow update: if pmAdmin() && request.resource.data.ownerUid == resource.data.ownerUid && pmCustomerValid(request.resource.data,id);
+  allow delete: if false;
 }
