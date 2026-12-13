@@ -105,7 +105,7 @@ match /pm_aircraft/{id} {
 match /pm_manifests/{id} {
   allow read: if pmAdmin() || pmPortal() || (pmRole('crew') && pmOwner(resource.data.ownerUid));
   allow create: if (pmMember()) && pmOwner(request.resource.data.ownerUid) && pmManifest(request.resource.data,id);
-  allow update: if (pmAdmin() || ((pmRole('crew') || pmPortal()) && pmOwner(resource.data.ownerUid))) &&
+  allow update: if (pmAdmin() || pmPortal() || (pmRole('crew') && pmOwner(resource.data.ownerUid))) &&
     request.resource.data.ownerUid == resource.data.ownerUid && pmManifest(request.resource.data,id);
   allow delete: if pmAdmin() || ((pmRole('crew') || pmPortal()) && pmOwner(resource.data.ownerUid));
 }
