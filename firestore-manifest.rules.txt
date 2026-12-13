@@ -26,9 +26,11 @@ function pmAircraft(d, id) {
     pmStr(d.type,1,200) && pmStr(d.reg,1,200);
 }
 function pmWeight(v) { return pmStr(v,0,12) && (v == '' || v.matches('^[0-9]{1,5}([.][0-9]{1,3})?$')); }
+function pmTitle(p) { return !('title' in p) || p.title == '' || (p.title in ['MR','MRS','MS'] && p.category == 'Adult') || (p.title == 'CHD' && p.category == 'Child') || (p.title == 'INF' && p.category == 'Infant'); }
+function pmManifestSig(v) { return pmStr(v,0,240032) && (v == '' || (v.split(',').size() == 2 && v.split(',')[0] in ['data:image/png;base64','data:image/jpeg;base64','data:image/webp;base64'] && v.split(',')[1].size() > 0)); }
 function pmPassenger(p) {
-  return p is map && p.keys().hasOnly(['name','category','nationality','identity','weight','bag'])
-    && pmStr(p.name,1,200) && p.category in ['Adult','Child','Infant']
+  return p is map && p.keys().hasOnly(['name','category','nationality','identity','weight','bag','title'])
+    && pmStr(p.name,1,200) && p.category in ['Adult','Child','Infant'] && pmTitle(p)
     && pmStr(p.nationality,0,100) && pmStr(p.identity,0,100)
     && pmWeight(p.weight) && pmWeight(p.bag);
 }
@@ -83,10 +85,10 @@ function pmManifest(d,id) {
       pmStr(d.sicLicense, 0, 200) &&
       pmStr(d.prepared, 0, 200) &&
       pmStr(d.checked, 0, 200) &&
-      pmStr(d.picSignature, 0, 240000) &&
-      pmStr(d.sicSignature, 0, 240000) &&
+      pmStr(d.picSignature, 0, 240032) &&
+      pmStr(d.sicSignature, 0, 240032) &&
       pmStr(d.ownerUid, 1, 200) &&
-      pmSig(d.picSignature) && pmSig(d.sicSignature) && pmPassengers(d.passengers);
+      pmManifestSig(d.picSignature) && pmManifestSig(d.sicSignature) && pmPassengers(d.passengers);
 }
 match /pm_access/{uid} {
   allow get: if pmOwner(uid);
@@ -129,9 +131,9 @@ match /pm_settings/branding {
 // id, ownerUid, name, category, nationality, identity, weight are strings.
 function pmRegisterValid(d, id) {
   return d.keys().hasAll(['id','ownerUid','name','category','nationality','identity','weight']) &&
-    d.keys().hasOnly(['id','ownerUid','name','category','nationality','identity','weight']) &&
+    d.keys().hasOnly(['id','ownerUid','name','category','nationality','identity','weight','title']) &&
     d.id == id && pmStr(d.id,1,200) && pmStr(d.ownerUid,1,200) &&
-    pmStr(d.name,1,200) && d.category in ['Adult','Child','Infant'] &&
+    pmStr(d.name,1,200) && d.category in ['Adult','Child','Infant'] && pmTitle(d) &&
     pmStr(d.nationality,0,100) && pmStr(d.identity,0,100) &&
     pmWeight(d.weight) && d.weight != '';
 }
