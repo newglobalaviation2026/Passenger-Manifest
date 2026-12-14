@@ -1,0 +1,26 @@
+// V2.7: merge into current Firestore rules, INSIDE match /databases/{database}/documents.
+// Do not replace other Crew Room or Global Aviation rules.
+// 1. In existing match /pm_passenger_register/{id}, REPLACE ONLY allow update:
+allow update: if (pmAdmin() || pmPortal()) &&
+  request.resource.data.ownerUid == resource.data.ownerUid &&
+  pmRegisterValid(request.resource.data,id);
+// This preserves the original profile document ID, owner, and validated schema.
+// Keep existing read, create and delete rules unchanged.
+// 2. Add this new match alongside the existing pm_settings/branding match:
+function pmStandardWeight(d) {
+  return d.keys().hasAll(['Adult','Child','Infant']) &&
+    d.keys().hasOnly(['Adult','Child','Infant']) &&
+    d.Adult is number && d.Adult > 0 && d.Adult <= 99999 &&
+    d.Child is number && d.Child > 0 && d.Child <= 99999 &&
+    d.Infant is number && d.Infant > 0 && d.Infant <= 99999;
+}
+match /pm_settings/passengerWeights {
+  allow get: if pmMember();
+  allow create, update: if pmAdmin() && pmStandardWeight(request.resource.data);
+  allow list, delete: if false;
+}
+// Defaults when the document is absent are Adult 70, Child 35, Infant 10 (kg).
+// Prototype patch; review effective project rules for overlapping wildcard allows.
+// Test: inactive/unauthenticated denied; active crew reads settings but cannot
+// change them; active crew updates existing valid passenger profile only, with
+// ownerUid and ID unchanged; no delete; admin updates the 3 standard values.
